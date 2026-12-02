@@ -14,10 +14,9 @@ static unsafe class Entry
             if (!Loader.Attach(api)) return -1;
             Loader.Log($"core: DynamicKeyPrompts {typeof(Entry).Assembly.GetName().Version} base={Loader.GameBase:X} arxan_detected={Loader.ArxanDetected} arxan_status={Loader.ArxanStatus}");
 
-            if (!Loader.IsSupportedGame("DarkSoulsII.exe", Rva.ExpectedTimeDateStamp)) return -2;
-
             Config.Load(Path.Combine(Loader.ModDir, "DynamicKeyPrompts.ini"));
             if (!Config.Enabled) return 0;
+            if (!Rva.Resolve(Loader.GameBase, verify: Config.Diagnostics)) return -2;
 
             string gameDir = Path.GetDirectoryName(Loader.ModDir)!;
             Bindings.LoadDefaults(gameDir);

@@ -39,6 +39,13 @@ First test version.
 
 ## Dark Souls II: Scholar of the First Sin
 
+### 1.0.5-beta
+
+- Other builds of DarkSoulsII.exe (for example the Japanese Steam version) are supported: when the
+  exe is not the known Steam build, the mod finds the game functions and tables it needs by their
+  code instead of fixed addresses. If something is not found, the log names it and the mod disables
+  itself as before.
+
 ### 1.0.4
 
 - Fixed help bars that lost every hint after the first one (Equipment item list: only "Select" was
