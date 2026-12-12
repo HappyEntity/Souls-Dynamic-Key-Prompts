@@ -6,6 +6,8 @@ Dark Souls II: SotFS always shows Xbox buttons in its prompts, even when you pla
 mouse. This mod shows the keys and mouse buttons **you bound** instead, and updates them immediately
 when you rebind a key.
 
+Use an XInput gamepad to see the game's controller icons, then use the keyboard or mouse to switch back.
+
 **Download:** [Nexus Mods](https://www.nexusmods.com/darksouls2/mods/1738) ·
 [GitHub Releases](https://github.com/HappyEntity/Souls-Dynamic-Key-Prompts/releases) ·
 [Changelog](../../CHANGELOG.md)
@@ -55,6 +57,7 @@ Uninstall: delete `dinput8.dll` and the `DynamicKeyPrompts` folder.
 
 | Setting | Values | |
 |---|---|---|
+| `AutoSwitchPrompts` | `1` / `0` | Switch prompts based on input (default), or always show keyboard/mouse prompts |
 | `Style` | `icons` / `text` | Key icons or text labels such as `[E]` |
 | `IconTheme` | `dark` / `minimal` / `silver` / your own | Look of the icons |
 | `Labels` | `auto` / `keyboard` / `mouse` / `both` | Which binding to show when an action has a key and a mouse button |

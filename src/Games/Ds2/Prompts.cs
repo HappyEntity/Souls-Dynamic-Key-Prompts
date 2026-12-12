@@ -71,6 +71,10 @@ static class Glyphs
         '㌦', '㌧', '㎎', '㎏',
     ];
 
+    // U+E100 and up, beyond the keyboard/mouse keycap range.
+    public static readonly IReadOnlyDictionary<int, int> PadAliases =
+        All.Select((code, index) => (code, alias: 0xE100 + index)).ToDictionary(pair => pair.code, pair => pair.alias);
+
     public static bool Any(ReadOnlySpan<char> s)
     {
         foreach (char c in s)

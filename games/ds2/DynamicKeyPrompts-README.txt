@@ -7,6 +7,9 @@ instead of Xbox buttons: menus, the help bar at the bottom, "Rest at
 bonfire" style prompts and tutorial messages. Rebind a key in the game's
 Key Bindings screen and the prompts follow immediately.
 
+Use an XInput gamepad to see the game's controller icons. Use the keyboard
+or mouse to switch back.
+
 
 REQUIREMENTS
 ------------
@@ -61,6 +64,9 @@ SETTINGS
 --------
 Open DynamicKeyPrompts\DynamicKeyPrompts.ini with Notepad. Changes apply
 the next time you start the game.
+
+  AutoSwitchPrompts=1   switch prompts based on input (default)
+  AutoSwitchPrompts=0   always show keyboard/mouse prompts
 
   Style=icons        key and mouse icons (default)
   Style=text         key names as text, e.g. [E]

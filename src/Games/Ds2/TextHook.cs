@@ -5,14 +5,14 @@ namespace DynamicKeyPrompts;
 
 /// Hooks the two FMG lookups every text goes through — by id (RVA 0x503410, used by
 /// GetMessage) and by index (RVA 0x5034E0, used by e.g. menu help bars) — and returns a copy
-/// of the text in which every pad glyph is replaced by the key bound to the same action.
+/// of the text with prompts for the active input device.
 static unsafe class TextHook
 {
     static readonly object s_lock = new();
-    // (category, id, original text pointer, bindings generation) -> our native copy.
+    // A switch reuses prior copies; the generation changes only when bindings or the font change.
     // Copies are never freed: the game may keep the pointer for as long as it likes, and
     // there are only a few hundred prompt strings.
-    static readonly Dictionary<(int, int, nint, int), nint> s_cache = new();
+    static readonly Dictionary<(int Category, int Id, nint Original, int Generation, bool Gamepad, bool PadAliases), nint> s_cache = new();
     static readonly HashSet<(int, int, nint)> s_logged = new();
     static bool s_failed;
 
@@ -65,7 +65,10 @@ static unsafe class TextHook
             return text;
         try
         {
-            return Substitute(MessageRepository.CategoryOf(fmg), id, text);
+            bool gamepad = PromptInput.GamepadActive;
+            bool padAliases = Config.AutoSwitchPrompts && FontRedirect.IconsActive;
+            if (gamepad && !padAliases) return text;
+            return Substitute(MessageRepository.CategoryOf(fmg), id, text, gamepad, padAliases);
         }
         catch (Exception e)
         {
@@ -83,22 +86,23 @@ static unsafe class TextHook
         return false;
     }
 
-    static char* Substitute(int category, int id, char* text)
+    static char* Substitute(int category, int id, char* text, bool gamepad, bool padAliases)
     {
         lock (s_lock)
         {
-            int gen = Bindings.Generation;
-            var key = (category, id, (nint)text, gen);
+            int gen = gamepad ? 0 : Bindings.Generation;
+            var key = (category, id, (nint)text, gen, gamepad, padAliases);
             if (s_cache.TryGetValue(key, out nint cached))
                 return (char*)cached;
 
             string original = new(text);
-            string replaced = Replace(original, category, id);
+            string replaced = Replace(original, category, id, gamepad, padAliases);
             // Help bars assembled from separate hints (Equipment item list: Common 10000..) keep only the
             // hints that start with their pad glyph: keep it in front, the patched font draws it as nothing.
             // (With Style=text the font is not patched and the pad icon stays visible there.)
             if (category == (int)MsgCategory.Common && id is >= 10000 and < 10100
-                && replaced != original && original.Length > 0 && Glyphs.Get(original[0]) != null)
+                && replaced != original && original.Length > 0
+                && (gamepad ? Glyphs.PadAliases.ContainsKey(original[0]) : Glyphs.Get(original[0]) != null))
                 replaced = original[0] + replaced;
             nint result = (nint)text;
             if (replaced != original)
@@ -126,7 +130,7 @@ static unsafe class TextHook
         _ => null,
     };
 
-    public static string Replace(string s, int category, int id)
+    static string Replace(string s, int category, int id, bool gamepad, bool padAliases)
     {
         var ctx = Glyphs.ContextOf(category);
         int? forced = InputOverride(category, id);
@@ -134,11 +138,15 @@ static unsafe class TextHook
         bool inColor = s.Contains("#c[", StringComparison.Ordinal);
         foreach (char c in s)
         {
-            var glyph = Glyphs.Get(c);
+            var glyph = gamepad ? null : Glyphs.Get(c);
             string? label = glyph == null ? null
                 : forced is int input ? Bindings.LabelForInput(input)
                 : Bindings.LabelFor(glyph, ctx);
-            if (label == null) { sb.Append(c); continue; }
+            if (label == null)
+            {
+                sb.Append(padAliases && Glyphs.PadAliases.TryGetValue(c, out int alias) ? (char)alias : c);
+                continue;
+            }
             // Keycap glyphs stand on their own; brackets and colour are for text labels only.
             bool icons = label.Any(ch => ch >= Icons.KeycapSet.Base && ch <= Icons.KeycapSet.Base + 0xFF);
             string formatted = icons ? label : string.Format(Config.Format, label);

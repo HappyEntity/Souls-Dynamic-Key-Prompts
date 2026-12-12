@@ -8,6 +8,7 @@ static class Config
 {
     public static bool Enabled { get; private set; } = true;
     public static bool Diagnostics { get; private set; } = false;
+    public static bool AutoSwitchPrompts { get; private set; } = true;
     /// {0} = key label, e.g. "[{0}]" -> "[E]".
     public static string Format { get; private set; } = "[{0}]";
     /// Separator between keys of a multi-key icon (stick / d-pad) when a label is longer than one letter.
@@ -49,6 +50,7 @@ static class Config
                 {
                     case "enabled": Enabled = v != "0"; break;
                     case "diagnostics": Diagnostics = v != "0"; break;
+                    case "autoswitchprompts": AutoSwitchPrompts = v != "0"; break;
                     case "format": if (v.Contains("{0}")) Format = v; break;
                     case "separator": Separator = v; break;
                     case "shortnames": ShortNames = v != "0"; break;

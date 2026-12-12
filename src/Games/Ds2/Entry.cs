@@ -25,6 +25,11 @@ static unsafe class Entry
             if (Config.Style == LabelStyle.Icons) FontRedirect.Install();
             if (!TextHook.Install()) return -3;
             LiveBindings.Start();
+            if (Config.AutoSwitchPrompts)
+            {
+                SceneGuide.Install();
+                PromptInput.Start();
+            }
             if (Config.Diagnostics) Diagnostics.Install();
             return 0;
         }

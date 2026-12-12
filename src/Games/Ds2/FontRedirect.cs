@@ -15,7 +15,8 @@ static unsafe class FontRedirect
     static readonly Dictionary<string, string?> s_redirects = new(StringComparer.OrdinalIgnoreCase);
 
     /// True once the game has been given a patched font: keycap glyphs can be used in text.
-    public static bool IconsActive { get; private set; }
+    static volatile bool s_iconsActive;
+    public static bool IconsActive => s_iconsActive;
 
     public static void Install()
     {
@@ -83,12 +84,14 @@ static unsafe class FontRedirect
         {
             var (sheetPng, sheetTxt) = IconSheets.Files(Config.IconTheme);
             string stamp = $"v{KeycapSet.Version} {Config.IconTheme} {src.Length} {src.LastWriteTimeUtc.Ticks} " +
-                           $"{IconSheets.Fingerprint(sheetPng)} {IconSheets.Fingerprint(sheetTxt)}";
+                           $"{IconSheets.Fingerprint(sheetPng)} {IconSheets.Fingerprint(sheetTxt)} " +
+                           $"pad-aliases={Config.AutoSwitchPrompts}";
             if (!File.Exists(cached) || !File.Exists(stampFile) || File.ReadAllText(stampFile) != stamp)
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 KeycapRenderer.T = KeycapRenderer.ThemeByName(Config.IconTheme);
-                var result = FontPatcher.Patch(File.ReadAllBytes(full), IconSheets.Load(Config.IconTheme), Glyphs.All);
+                var aliases = Config.AutoSwitchPrompts ? Glyphs.PadAliases : null;
+                var result = FontPatcher.Patch(File.ReadAllBytes(full), IconSheets.Load(Config.IconTheme), Glyphs.All, aliases);
                 Directory.CreateDirectory(cacheDir);
                 File.WriteAllBytes(cached, result.FontBndDcx);
                 File.WriteAllText(stampFile, stamp);
@@ -105,7 +108,7 @@ static unsafe class FontRedirect
 
         if (!IconsActive)
         {
-            IconsActive = true;
+            s_iconsActive = true;
             Bindings.Invalidate(); // re-render texts produced before the font was swapped
         }
         return cached;

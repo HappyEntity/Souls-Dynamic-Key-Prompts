@@ -11,8 +11,10 @@ public static class FontPatcher
     public sealed record Result(byte[] FontBndDcx, int Glyphs, int Pages, string Log);
 
     /// Icons come from the sheet (scaled to the font's line height); icons missing from it are
-    /// rendered with the active theme. hiddenGlyphs become empty and zero-width.
-    public static Result Patch(byte[] fontBndDcx, IconSheet? sheet = null, IReadOnlyCollection<int>? hiddenGlyphs = null)
+    /// rendered with the active theme. Hidden glyphs become empty and zero-width.
+    /// An alias preserves the original appearance under a separate codepoint.
+    public static Result Patch(byte[] fontBndDcx, IconSheet? sheet = null,
+        IReadOnlyCollection<int>? hiddenGlyphs = null, IReadOnlyDictionary<int, int>? aliases = null)
     {
         var bnd = Bnd4.Read(Dcx.Decompress(fontBndDcx));
         var ccmEntry = bnd.Files.Single(f => f.Name.EndsWith(".ccm", StringComparison.OrdinalIgnoreCase));
@@ -71,6 +73,13 @@ public static class FontPatcher
         // the hint's pad glyph, so replaced hints keep it in front of the key icon, drawn as nothing.
         foreach (int code in hiddenGlyphs ?? [])
         {
+            int index = ccm.Glyphs.FindIndex(g => g.Code == code);
+            if (index >= 0 && aliases != null && aliases.TryGetValue(code, out int alias))
+            {
+                var original = ccm.Glyphs[index];
+                ccm.Glyphs.RemoveAll(g => g.Code == alias);
+                ccm.Glyphs.Add(original with { Code = alias });
+            }
             ccm.Glyphs.RemoveAll(g => g.Code == code);
             ccm.Glyphs.Add(new Ccm.Glyph(code, new Ccm.Region(0, 0, 0, 0), 0, 0, 0, 0));
         }
