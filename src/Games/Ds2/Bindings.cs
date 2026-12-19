@@ -131,7 +131,7 @@ static class Bindings
     }
 
     /// True when labels are keycap glyphs from the patched font rather than text.
-    public static bool UseIcons => Config.Style == LabelStyle.Icons && FontRedirect.IconsActive;
+    public static bool UseIcons => Config.Style == LabelStyle.Icons && FontRedirect.PatchedFontActive;
 
     static readonly HashSet<int> s_iconCodes = Icons.KeycapSet.All().Select(k => k.Code).ToHashSet();
 

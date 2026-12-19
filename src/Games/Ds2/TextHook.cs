@@ -66,7 +66,7 @@ static unsafe class TextHook
         try
         {
             bool gamepad = PromptInput.GamepadActive;
-            bool padAliases = Config.AutoSwitchPrompts && FontRedirect.IconsActive;
+            bool padAliases = FontRedirect.PadAliasesActive;
             if (gamepad && !padAliases) return text;
             return Substitute(MessageRepository.CategoryOf(fmg), id, text, gamepad, padAliases);
         }
@@ -99,7 +99,6 @@ static unsafe class TextHook
             string replaced = Replace(original, category, id, gamepad, padAliases);
             // Help bars assembled from separate hints (Equipment item list: Common 10000..) keep only the
             // hints that start with their pad glyph: keep it in front, the patched font draws it as nothing.
-            // (With Style=text the font is not patched and the pad icon stays visible there.)
             if (category == (int)MsgCategory.Common && id is >= 10000 and < 10100
                 && replaced != original && original.Length > 0
                 && (gamepad ? Glyphs.PadAliases.ContainsKey(original[0]) : Glyphs.Get(original[0]) != null))
@@ -125,8 +124,8 @@ static unsafe class TextHook
     /// keys there, even though "Toggle menu" is bound to Shift+arrow.
     static int? InputOverride(int category, int id) => (category, id) switch
     {
-        ((int)MsgCategory.IngameMenu, 2101005) => Input.CursorLeft,
-        ((int)MsgCategory.IngameMenu, 2101006) => Input.CursorRight,
+        ((int)MsgCategory.IngameMenu, MenuTabPrompts.LeftMessage) => Input.CursorLeft,
+        ((int)MsgCategory.IngameMenu, MenuTabPrompts.RightMessage) => Input.CursorRight,
         _ => null,
     };
 

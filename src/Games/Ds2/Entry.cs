@@ -22,12 +22,13 @@ static unsafe class Entry
             Bindings.LoadDefaults(gameDir);
 
             // Fonts are opened after the entry point, so the redirect must be in place now.
-            if (Config.Style == LabelStyle.Icons) FontRedirect.Install();
             if (!TextHook.Install()) return -3;
+            FontRedirect.Install();
             LiveBindings.Start();
             if (Config.AutoSwitchPrompts)
             {
                 SceneGuide.Install();
+                MenuTabPrompts.Install();
                 PromptInput.Start();
             }
             if (Config.Diagnostics) Diagnostics.Install();

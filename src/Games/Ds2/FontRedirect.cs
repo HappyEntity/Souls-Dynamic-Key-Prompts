@@ -3,7 +3,7 @@ using DynamicKeyPrompts.Icons;
 
 namespace DynamicKeyPrompts;
 
-/// Serves the game a copy of its font with keycap glyphs added, without touching the game's
+/// Serves the game a copy of its font with prompt glyphs patched, without touching the game's
 /// files: CreateFileW / GetFileAttributesExW in the exe's import table are redirected for
 /// font\<language>\FeFont_{Small,Big}.fontbnd.dcx to DynamicKeyPrompts\cache\<language>\….
 /// The copy is (re)built from whatever font is installed, so other font mods keep working.
@@ -14,9 +14,10 @@ static unsafe class FontRedirect
     static readonly object s_lock = new();
     static readonly Dictionary<string, string?> s_redirects = new(StringComparer.OrdinalIgnoreCase);
 
-    /// True once the game has been given a patched font: keycap glyphs can be used in text.
-    static volatile bool s_iconsActive;
-    public static bool IconsActive => s_iconsActive;
+    static volatile bool s_patchedFontActive;
+    public static bool PatchedFontActive => s_patchedFontActive;
+    static bool UsePadAliases => Config.AutoSwitchPrompts || Config.Style == LabelStyle.Text;
+    public static bool PadAliasesActive => PatchedFontActive && UsePadAliases;
 
     public static void Install()
     {
@@ -45,7 +46,7 @@ static unsafe class FontRedirect
 
     static string? Redirect(char* name)
     {
-        if (name == null || Config.Style != LabelStyle.Icons) return null;
+        if (name == null) return null;
         // Cheap filter before allocating: only paths ending in ".fontbnd.dcx".
         int len = 0;
         while (name[len] != 0) len++;
@@ -82,16 +83,19 @@ static unsafe class FontRedirect
         string stampFile = cached + ".stamp";
         try
         {
-            var (sheetPng, sheetTxt) = IconSheets.Files(Config.IconTheme);
-            string stamp = $"v{KeycapSet.Version} {Config.IconTheme} {src.Length} {src.LastWriteTimeUtc.Ticks} " +
-                           $"{IconSheets.Fingerprint(sheetPng)} {IconSheets.Fingerprint(sheetTxt)} " +
-                           $"pad-aliases={Config.AutoSwitchPrompts}";
+            bool addKeycaps = Config.Style == LabelStyle.Icons;
+            string stamp = CacheStamp(src, addKeycaps);
             if (!File.Exists(cached) || !File.Exists(stampFile) || File.ReadAllText(stampFile) != stamp)
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                KeycapRenderer.T = KeycapRenderer.ThemeByName(Config.IconTheme);
-                var aliases = Config.AutoSwitchPrompts ? Glyphs.PadAliases : null;
-                var result = FontPatcher.Patch(File.ReadAllBytes(full), IconSheets.Load(Config.IconTheme), Glyphs.All, aliases);
+                IconSheet? sheet = null;
+                if (addKeycaps)
+                {
+                    KeycapRenderer.T = KeycapRenderer.ThemeByName(Config.IconTheme);
+                    sheet = IconSheets.Load(Config.IconTheme);
+                }
+                var aliases = UsePadAliases ? Glyphs.PadAliases : null;
+                var result = FontPatcher.Patch(File.ReadAllBytes(full), sheet, Glyphs.All, aliases, addKeycaps);
                 Directory.CreateDirectory(cacheDir);
                 File.WriteAllBytes(cached, result.FontBndDcx);
                 File.WriteAllText(stampFile, stamp);
@@ -102,15 +106,26 @@ static unsafe class FontRedirect
         }
         catch (Exception e)
         {
-            Loader.Log($"font: cannot build keycap font from {full}: {e.Message} - using text labels");
+            Loader.Log($"font: cannot patch font {full}: {e.Message} - using the original font with text labels");
             return null;
         }
 
-        if (!IconsActive)
+        if (!PatchedFontActive)
         {
-            s_iconsActive = true;
+            s_patchedFontActive = true;
             Bindings.Invalidate(); // re-render texts produced before the font was swapped
         }
         return cached;
+    }
+
+    static string CacheStamp(FileInfo src, bool addKeycaps)
+    {
+        if (!addKeycaps)
+            return $"text-v1 {src.Length} {src.LastWriteTimeUtc.Ticks}";
+
+        var (sheetPng, sheetTxt) = IconSheets.Files(Config.IconTheme);
+        return $"v{KeycapSet.Version} {Config.IconTheme} {src.Length} {src.LastWriteTimeUtc.Ticks} " +
+               $"{IconSheets.Fingerprint(sheetPng)} {IconSheets.Fingerprint(sheetTxt)} " +
+               $"pad-aliases={UsePadAliases}";
     }
 }

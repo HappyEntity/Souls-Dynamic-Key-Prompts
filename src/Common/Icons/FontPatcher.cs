@@ -2,8 +2,8 @@ using DynamicKeyPrompts.Formats;
 
 namespace DynamicKeyPrompts.Icons;
 
-/// Adds keycap glyphs to a DS2 .fontbnd.dcx without touching any existing glyph or texture:
-/// the keycaps go onto new 256×256 DXT5 pages appended after the font's own pages.
+/// Patches glyphs in a DS2 .fontbnd.dcx. Optional keycaps go onto new 256×256 DXT5 pages
+/// appended after the font's own pages.
 public static class FontPatcher
 {
     const int PageSize = 256, Padding = 2;
@@ -14,7 +14,8 @@ public static class FontPatcher
     /// rendered with the active theme. Hidden glyphs become empty and zero-width.
     /// An alias preserves the original appearance under a separate codepoint.
     public static Result Patch(byte[] fontBndDcx, IconSheet? sheet = null,
-        IReadOnlyCollection<int>? hiddenGlyphs = null, IReadOnlyDictionary<int, int>? aliases = null)
+        IReadOnlyCollection<int>? hiddenGlyphs = null, IReadOnlyDictionary<int, int>? aliases = null,
+        bool addKeycaps = true)
     {
         var bnd = Bnd4.Read(Dcx.Decompress(fontBndDcx));
         var ccmEntry = bnd.Files.Single(f => f.Name.EndsWith(".ccm", StringComparison.OrdinalIgnoreCase));
@@ -26,18 +27,21 @@ public static class FontPatcher
         string baseName = Path.GetFileNameWithoutExtension(ccmEntry.Name); // FeFont_Small
         int lineHeight = ccm.LineHeight;
 
-        var images = KeycapSet.All()
-            .Select(k => (k.Code, Image: sheet?.Get(k.Name, lineHeight) ?? KeycapRenderer.Render(k.Spec, lineHeight)))
-            .Where(k => k.Image.Width <= PageSize - 2 * Padding)
-            .OrderByDescending(k => k.Image.Width) // simple shelf packing works better widest-first
-            .ToList();
+        var images = addKeycaps
+            ? KeycapSet.All()
+                .Select(k => (k.Code, Image: sheet?.Get(k.Name, lineHeight) ?? KeycapRenderer.Render(k.Spec, lineHeight)))
+                .Where(k => k.Image.Width <= PageSize - 2 * Padding)
+                .OrderByDescending(k => k.Image.Width) // simple shelf packing works better widest-first
+                .ToList()
+            : [];
 
         // Shelf-pack onto pages.
         var pages = new List<byte[]>();
         byte[]? page = null;
         int px = 0, py = 0;
         int firstNewTex = ccm.TextureCount;
-        ccm.Glyphs.RemoveAll(g => g.Code >= KeycapSet.Base && g.Code <= KeycapSet.Base + 0xFF);
+        if (addKeycaps)
+            ccm.Glyphs.RemoveAll(g => g.Code >= KeycapSet.Base && g.Code <= KeycapSet.Base + 0xFF);
         foreach (var (code, img) in images)
         {
             if (page == null || px + img.Width + Padding > PageSize)
@@ -70,7 +74,7 @@ public static class FontPatcher
         ccm.TextureCount = (byte)(firstNewTex + pages.Count);
 
         // Invisible pad glyphs: help bars assembled from separate hints keep only hints that start with
-        // the hint's pad glyph, so replaced hints keep it in front of the key icon, drawn as nothing.
+        // the hint's pad glyph, so replaced hints keep it in front of the keyboard/mouse label.
         foreach (int code in hiddenGlyphs ?? [])
         {
             int index = ccm.Glyphs.FindIndex(g => g.Code == code);
