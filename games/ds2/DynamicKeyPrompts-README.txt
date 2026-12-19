@@ -138,7 +138,7 @@ TROUBLESHOOTING
 The mod writes DynamicKeyPrompts\DynamicKeyPrompts.log every time the
 game starts.
 
-- Prompts still show gamepad buttons:
+- Prompts still show gamepad buttons after keyboard or mouse input:
   make sure dinput8.dll is next to DarkSoulsII.exe (not inside the
   DynamicKeyPrompts folder) and look at the log.
 - Icons look broken or empty:

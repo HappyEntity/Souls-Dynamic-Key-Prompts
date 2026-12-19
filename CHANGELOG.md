@@ -39,6 +39,15 @@ First test version.
 
 ## Dark Souls II: Scholar of the First Sin
 
+### 1.1.0
+
+- Prompts follow the last input device. Use an XInput gamepad to see the game's controller icons,
+  then use the keyboard or mouse to see your current bindings. Set `AutoSwitchPrompts=0` to always
+  show keyboard and mouse prompts.
+- The "Switch action" prompt near objects and the tab prompts at the top of the pause menu refresh
+  while they are on screen.
+- Text-mode help bars in settings no longer show duplicate controller icons beside keyboard labels.
+
 ### 1.0.5-beta
 
 - Other builds of DarkSoulsII.exe (for example the Japanese Steam version) are supported: when the
